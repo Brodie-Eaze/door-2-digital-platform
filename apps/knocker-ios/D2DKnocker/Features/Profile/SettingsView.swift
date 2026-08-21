@@ -5,6 +5,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(SyncEngine.self) private var syncEngine
+    @Environment(\.modelContext) private var modelContext
 
     // MARK: - Persisted preferences
 
@@ -14,8 +16,6 @@ struct SettingsView: View {
     @AppStorage("pref.pushNotifications")         private var pushNotifications = true
     @AppStorage("pref.callbackReminders")         private var callbackReminders = true
     @AppStorage("pref.lastSyncedAt")              private var lastSyncedEpoch: Double = 0
-
-    @State private var isSyncing = false
 
     var body: some View {
         ScrollView {
@@ -139,8 +139,8 @@ struct SettingsView: View {
                                 .foregroundStyle(D2DColor.ink)
                         }
                         Spacer()
-                        if appState.pendingSyncCount > 0 {
-                            D2DStatusPill(label: "\(appState.pendingSyncCount) pending", tone: .warn)
+                        if syncEngine.pendingCount > 0 {
+                            D2DStatusPill(label: "\(syncEngine.pendingCount) pending", tone: .warn)
                         } else {
                             D2DStatusPill(label: "Up to date", tone: .success)
                         }
@@ -148,7 +148,7 @@ struct SettingsView: View {
 
                     Button(action: syncNow) {
                         HStack(spacing: 8) {
-                            if isSyncing {
+                            if syncEngine.isSyncing {
                                 ProgressView()
                                     .controlSize(.small)
                                     .tint(.white)
@@ -156,7 +156,7 @@ struct SettingsView: View {
                                 Image(systemName: "arrow.triangle.2.circlepath")
                                     .font(.system(size: 14, weight: .semibold))
                             }
-                            Text(isSyncing ? "Syncing…" : "Sync now")
+                            Text(syncEngine.isSyncing ? "Syncing…" : "Sync now")
                                 .font(.system(size: 15, weight: .semibold))
                         }
                         .foregroundStyle(.white)
@@ -164,7 +164,15 @@ struct SettingsView: View {
                         .padding(.vertical, 12)
                         .background(D2DColor.accent, in: RoundedRectangle(cornerRadius: D2DRadius.md))
                     }
-                    .disabled(isSyncing)
+                    .disabled(syncEngine.isSyncing)
+                }
+            }
+            // Stamp "Last synced" only when a real drain finishes (isSyncing
+            // true → false), so the timestamp reflects an actual sync run, not a
+            // button tap. Pending/dead-letter pills still show what remains.
+            .onChange(of: syncEngine.isSyncing) { wasSyncing, isSyncing in
+                if wasSyncing && !isSyncing {
+                    lastSyncedEpoch = Date().timeIntervalSince1970
                 }
             }
         }
@@ -178,18 +186,12 @@ struct SettingsView: View {
         return fmt.localizedString(for: date, relativeTo: Date())
     }
 
-    /// Placeholder sync action. The integrating developer should replace the
-    /// body with a call into SyncEngine; this only updates the timestamp + UI.
+    /// Real sync action — drains the offline queue through the app-owned
+    /// SyncEngine (same path as ProfileView). The engine guards against a
+    /// concurrent run and flips `isSyncing`, which drives this button's state;
+    /// `lastSyncedEpoch` is stamped by the onChange above when the drain ends.
     private func syncNow() {
-        guard !isSyncing else { return }
-        isSyncing = true
-        Task {
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            await MainActor.run {
-                lastSyncedEpoch = Date().timeIntervalSince1970
-                isSyncing = false
-            }
-        }
+        syncEngine.triggerSync(context: modelContext)
     }
 
     // MARK: - About
