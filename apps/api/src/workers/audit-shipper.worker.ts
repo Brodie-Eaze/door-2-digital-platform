@@ -50,7 +50,9 @@ async function shipBatch(): Promise<void> {
     !process.env.S3_BUCKET_AUDIT ||
     process.env.S3_BUCKET_AUDIT.endsWith('-placeholder')
   ) {
-    log.debug('audit-shipper: S3 shipping disabled (not configured) — Postgres remains the primary audit store');
+    log.debug(
+      'audit-shipper: S3 shipping disabled (not configured) — Postgres remains the primary audit store',
+    );
     return;
   }
 

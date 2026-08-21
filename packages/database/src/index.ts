@@ -64,7 +64,7 @@ function getClient(): PrismaClient {
 }
 
 export const db: PrismaClient = new Proxy({} as PrismaClient, {
-  get(_t, prop, receiver) {
+  get(_t, prop, _receiver) {
     const client = getClient();
     const value = Reflect.get(client, prop, client);
     return typeof value === 'function' ? value.bind(client) : value;
