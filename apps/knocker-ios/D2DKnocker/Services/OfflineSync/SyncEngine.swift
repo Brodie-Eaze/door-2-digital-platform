@@ -39,6 +39,8 @@ final class SyncEngine {
         syncTask?.cancel()
         syncTask = Task { [weak self] in
             await self?.drainQueue(context: context)
+            // Keep the store bounded: drop synced knocks past retention.
+            await StorePrune.pruneSyncedKnocks(context: context)
         }
     }
 
@@ -107,6 +109,18 @@ final class SyncEngine {
             let processedKeys = Set(response.processed.map { $0.idempotencyKey })
             for item in items where processedKeys.contains(item.idempotencyKey) {
                 item.completedAt = Date()
+            }
+            // Stamp the Knock rows synced — the source of truth the UI sync
+            // pills and the store prune both key off.
+            let syncedIds = items.filter { processedKeys.contains($0.idempotencyKey) }
+                .compactMap { UUID(uuidString: $0.entityId) }
+            if !syncedIds.isEmpty {
+                let knockDescriptor = FetchDescriptor<Knock>(
+                    predicate: #Predicate { syncedIds.contains($0.id) }
+                )
+                for knock in (try? context.fetch(knockDescriptor)) ?? [] {
+                    knock.syncStatus = .synced
+                }
             }
             try? context.save()
             lastSyncError = nil

@@ -257,9 +257,15 @@ final class MapViewModel {
     }
 
     func refreshKnocks(context: ModelContext) {
-        let descriptor = FetchDescriptor<Knock>(
+        // Bounded read (T2-1): pins for the current working week, newest 1000 —
+        // the map is about today's territory, not the rep's lifetime history.
+        let windowStart = Calendar.current.date(byAdding: .day, value: -7,
+                                                to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        var descriptor = FetchDescriptor<Knock>(
+            predicate: #Predicate { $0.capturedAt >= windowStart },
             sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         )
+        descriptor.fetchLimit = 1000
         guard let knocks = try? context.fetch(descriptor) else { return }
         knockAnnotations = knocks.map { knock in
             KnockAnnotation(

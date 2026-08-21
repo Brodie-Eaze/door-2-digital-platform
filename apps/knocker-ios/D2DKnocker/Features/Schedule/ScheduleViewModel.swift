@@ -67,15 +67,19 @@ final class ScheduleViewModel {
         // Hoist the enum rawValue into a local — the #Predicate macro can't
         // resolve an enum-case member access inside the predicate body.
         let callbackRaw = KnockDisposition.callback.rawValue
-        let descriptor = FetchDescriptor<Knock>(
-            predicate: #Predicate { $0.dispositionRaw == callbackRaw },
-            sortBy: [SortDescriptor(\.capturedAt, order: .forward)]
-        )
-        guard let knocks = try? context.fetch(descriptor) else { return }
-
         let now = Date()
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: now)
+        // Bounded read (T2-1): callbacks older than the prune window aren't
+        // actionable; 200 is far more than a rep can work through.
+        let windowStart = calendar.date(byAdding: .day, value: -StorePrune.retentionDays, to: todayStart) ?? todayStart
+        var descriptor = FetchDescriptor<Knock>(
+            predicate: #Predicate { $0.dispositionRaw == callbackRaw && $0.capturedAt >= windowStart },
+            sortBy: [SortDescriptor(\.capturedAt, order: .forward)]
+        )
+        descriptor.fetchLimit = 200
+        guard let knocks = try? context.fetch(descriptor) else { return }
+
         let todayEnd = calendar.date(byAdding: .day, value: 1, to: todayStart)!
 
         overdueCallbacks = knocks.filter { $0.capturedAt < todayStart }
@@ -157,10 +161,11 @@ final class ScheduleViewModel {
     /// platform clock-out for whichever active shift we can identify.
     func endShift(appState: AppState, context: ModelContext) async {
         // Close the active local session first (the offline source of truth).
-        let descriptor = FetchDescriptor<KnockSession>(
+        var descriptor = FetchDescriptor<KnockSession>(
             predicate: #Predicate { $0.endedAt == nil },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
         )
+        descriptor.fetchLimit = 1
         if let session = (try? context.fetch(descriptor))?.first {
             session.endedAt = Date()
             session.syncStatusRaw = "pending"

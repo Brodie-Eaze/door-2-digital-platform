@@ -9,7 +9,15 @@ struct ProfileView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Environment(SyncEngine.self) private var syncEngine
-    @Query(sort: \Knock.capturedAt, order: .reverse) private var allKnocks: [Knock]
+    // Bounded read (T2-1): newest 500 covers any single day; a @Query predicate
+    // would freeze the start-of-day boundary, so the today filter stays in Swift.
+    @Query(Self.recentKnocks) private var allKnocks: [Knock]
+
+    private static var recentKnocks: FetchDescriptor<Knock> {
+        var d = FetchDescriptor<Knock>(sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
+        d.fetchLimit = 500
+        return d
+    }
     @State private var viewModel = ProfileViewModel()
     @State private var authViewModel = AuthViewModel()
     @State private var showSignOutConfirm = false

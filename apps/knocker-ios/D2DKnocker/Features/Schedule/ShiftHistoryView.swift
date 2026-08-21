@@ -6,30 +6,32 @@ import SwiftData
 struct ShiftHistoryView: View {
     @Environment(\.modelContext) private var modelContext
 
-    @Query(sort: \KnockSession.startedAt, order: .reverse)
-    private var sessions: [KnockSession]
+    // Bounded read (T2-1): past (ended) shifts only, newest 100 — an active
+    // shift lives on the Schedule screen.
+    @Query(Self.pastSessionsDescriptor)
+    private var pastSessions: [KnockSession]
 
-    @Query private var knocks: [Knock]
-
-    /// Knock counts keyed by the identifiers a Knock.sessionId may carry
-    /// (a KnockSession's local UUID string or its server session id).
-    private var knockCountsBySessionId: [String: Int] {
-        Dictionary(knocks.map { ($0.sessionId, 1) }, uniquingKeysWith: +)
+    private static var pastSessionsDescriptor: FetchDescriptor<KnockSession> {
+        var d = FetchDescriptor<KnockSession>(
+            predicate: #Predicate { $0.endedAt != nil },
+            sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
+        )
+        d.fetchLimit = 100
+        return d
     }
 
+    /// Store-level count per shift — a Knock.sessionId may carry the session's
+    /// local UUID string (either case) or its server session id.
     private func knockCount(for session: KnockSession) -> Int {
-        let counts = knockCountsBySessionId
-        var total = counts[session.id.uuidString.lowercased()] ?? 0
-        total += counts[session.id.uuidString] ?? 0
-        if let server = session.serverSessionId, server != session.id.uuidString {
-            total += counts[server] ?? 0
-        }
-        return total
-    }
-
-    /// Past (ended) shifts only — an active shift lives on the Schedule screen.
-    private var pastSessions: [KnockSession] {
-        sessions.filter { $0.endedAt != nil }
+        let upper = session.id.uuidString
+        let lower = upper.lowercased()
+        let server = session.serverSessionId ?? upper
+        let descriptor = FetchDescriptor<Knock>(
+            predicate: #Predicate {
+                $0.sessionId == upper || $0.sessionId == lower || $0.sessionId == server
+            }
+        )
+        return (try? modelContext.fetchCount(descriptor)) ?? 0
     }
 
     var body: some View {

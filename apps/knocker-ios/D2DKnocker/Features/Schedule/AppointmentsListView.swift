@@ -88,10 +88,15 @@ struct AppointmentsListView: View {
         // and filter on the stored `dispositionRaw` field.
         let appointmentRaw = KnockDisposition.appointment.rawValue
         let callbackRaw = KnockDisposition.callback.rawValue
+        // Bounded read (T2-1): appointments/callbacks outside the prune window
+        // aren't actionable.
+        let todayStart = Calendar.current.startOfDay(for: Date())
+        let windowStart = Calendar.current.date(byAdding: .day, value: -StorePrune.retentionDays, to: todayStart) ?? todayStart
 
         var descriptor = FetchDescriptor<Knock>(
             predicate: #Predicate { knock in
-                knock.dispositionRaw == appointmentRaw || knock.dispositionRaw == callbackRaw
+                (knock.dispositionRaw == appointmentRaw || knock.dispositionRaw == callbackRaw)
+                    && knock.capturedAt >= windowStart
             },
             sortBy: [SortDescriptor(\.capturedAt, order: .forward)]
         )

@@ -8,9 +8,16 @@ import SwiftData
 struct KnocksHistoryView: View {
     @Environment(\.dismiss) private var dismiss
 
-    // Sorted newest-first at the store level; today-filtering happens in Swift
-    // (a #Predicate over a computed start-of-day boundary isn't expressible).
-    @Query(sort: \Knock.capturedAt, order: .reverse) private var allKnocks: [Knock]
+    // Sorted newest-first at the store level, bounded to 500 (T2-1);
+    // today-filtering happens in Swift (a @Query #Predicate would freeze the
+    // start-of-day boundary at view init).
+    @Query(Self.recentKnocks) private var allKnocks: [Knock]
+
+    private static var recentKnocks: FetchDescriptor<Knock> {
+        var d = FetchDescriptor<Knock>(sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
+        d.fetchLimit = 500
+        return d
+    }
 
     private var todayKnocks: [Knock] {
         let calendar = Calendar.current

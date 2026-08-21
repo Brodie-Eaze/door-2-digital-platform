@@ -191,6 +191,114 @@ final class D2DKnockerTests: XCTestCase {
         XCTAssertEqual(state.conversionsToday, 0)
     }
 
+    // MARK: - StorePrune (T2-1)
+
+    // The container must outlive the context — hold it on the test case.
+    private var storeContainer: ModelContainer?
+
+    override func tearDown() {
+        storeContainer = nil
+        super.tearDown()
+    }
+
+    @MainActor
+    private func makeStore() throws -> ModelContext {
+        let schema = Schema([Knock.self, Lead.self, Sale.self, Address.self,
+                             KnockSession.self, PendingSync.self])
+        let container = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]
+        )
+        storeContainer = container
+        return container.mainContext
+    }
+
+    private func makeKnock(daysAgo: Int, status: Knock.SyncStatus) -> Knock {
+        let knock = Knock(
+            sessionId: "s1", orgId: "o1", userId: "u1",
+            addressLine: "1 Test St", latitude: 0, longitude: 0,
+            disposition: .noAnswer,
+            capturedAt: Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!
+        )
+        knock.syncStatus = status
+        return knock
+    }
+
+    @MainActor
+    func test_prune_deletesSyncedKnocksPastRetention() throws {
+        let context = try makeStore()
+        context.insert(makeKnock(daysAgo: StorePrune.retentionDays + 5, status: .synced))
+        context.insert(makeKnock(daysAgo: StorePrune.retentionDays + 90, status: .synced))
+        try context.save()
+
+        let pruned = StorePrune.pruneSyncedKnocks(context: context)
+
+        XCTAssertEqual(pruned, 2)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Knock>()), 0)
+    }
+
+    @MainActor
+    func test_prune_keepsUnsyncedKnocksRegardlessOfAge() throws {
+        let context = try makeStore()
+        // The keep-unsynced invariant: pending/failed/syncing rows are the only
+        // copy of the rep's field data and must survive any prune.
+        for status: Knock.SyncStatus in [.pending, .failed, .syncing] {
+            context.insert(makeKnock(daysAgo: 365, status: status))
+        }
+        try context.save()
+
+        let pruned = StorePrune.pruneSyncedKnocks(context: context)
+
+        XCTAssertEqual(pruned, 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Knock>()), 3)
+    }
+
+    @MainActor
+    func test_prune_keepsSyncedKnocksInsideRetention() throws {
+        let context = try makeStore()
+        context.insert(makeKnock(daysAgo: 0, status: .synced))
+        context.insert(makeKnock(daysAgo: StorePrune.retentionDays - 1, status: .synced))
+        try context.save()
+
+        let pruned = StorePrune.pruneSyncedKnocks(context: context)
+
+        XCTAssertEqual(pruned, 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Knock>()), 2)
+    }
+
+    @MainActor
+    func test_prune_neverTouchesPendingSyncRows() throws {
+        let context = try makeStore()
+        let old = makeKnock(daysAgo: 365, status: .synced)
+        context.insert(old)
+        let ps = PendingSync(operationType: .createKnock, entityId: old.id,
+                             payloadJSON: "{}", idempotencyKey: old.idempotencyKey)
+        ps.completedAt = Date()
+        context.insert(ps)
+        try context.save()
+
+        StorePrune.pruneSyncedKnocks(context: context)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<PendingSync>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Knock>()), 0)
+    }
+
+    @MainActor
+    func test_prune_removesLocalMediaFilesOfPrunedKnocks() throws {
+        let context = try makeStore()
+        let dir = FileManager.default.temporaryDirectory
+        let photo = dir.appendingPathComponent("prune-test-photo.jpg").path
+        FileManager.default.createFile(atPath: photo, contents: Data([0xFF]))
+        let knock = makeKnock(daysAgo: 365, status: .synced)
+        knock.photoLocalPath = photo
+        context.insert(knock)
+        try context.save()
+
+        StorePrune.pruneSyncedKnocks(context: context)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photo))
+    }
+
     func test_appState_startShift() {
         let state = AppState()
         state.startShift(sessionId: "sess-abc")

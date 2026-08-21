@@ -11,8 +11,21 @@ struct PipelineView: View {
     @State private var segment: Segment = .leads
     @State private var showAddLead = false
 
-    @Query(sort: \Lead.createdAt, order: .reverse) private var leads: [Lead]
-    @Query(sort: \Sale.createdAt, order: .reverse) private var sales: [Sale]
+    // Bounded reads (T2-1): the pipeline shows the rep's recent book, not the
+    // whole store — newest 200 of each is more than a screen can use.
+    @Query(Self.recentLeads) private var leads: [Lead]
+    @Query(Self.recentSales) private var sales: [Sale]
+
+    private static var recentLeads: FetchDescriptor<Lead> {
+        var d = FetchDescriptor<Lead>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        d.fetchLimit = 200
+        return d
+    }
+    private static var recentSales: FetchDescriptor<Sale> {
+        var d = FetchDescriptor<Sale>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        d.fetchLimit = 200
+        return d
+    }
 
     private var todaySales: [Sale] {
         let start = Calendar.current.startOfDay(for: Date())

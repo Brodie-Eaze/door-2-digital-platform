@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		D2D00E0000000000000FF02 /* ReachabilityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D00F0000000000000FF02 /* ReachabilityMonitor.swift */; };
+		D2D00E0000000000000FF03 /* StorePrune.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D00F0000000000000FF03 /* StorePrune.swift */; };
 		D2D00E0000000000000FF01 /* SaleWonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D00F0000000000000FF01 /* SaleWonView.swift */; };
 		D2D00E00000000000000020 /* Sale.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D00F00000000000000020 /* Sale.swift */; };
 		D2D00E00000000000000021 /* ServiceCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D00F00000000000000021 /* ServiceCatalog.swift */; };
@@ -77,6 +78,7 @@
 
 /* Begin PBXFileReference section */
 		D2D00F0000000000000FF02 /* ReachabilityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/OfflineSync/ReachabilityMonitor.swift"; sourceTree = "<group>"; };
+		D2D00F0000000000000FF03 /* StorePrune.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/StorePrune.swift"; sourceTree = "<group>"; };
 		D2D00F0000000000000FF01 /* SaleWonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Features/SignUp/SaleWonView.swift"; sourceTree = "<group>"; };
 		D2D00F00000000000000020 /* Sale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/Sale.swift"; sourceTree = "<group>"; };
 		D2D00F00000000000000021 /* ServiceCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/ServiceCatalog.swift"; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 				D2D002000000000000000021 /* Info.plist */,
 				D2D002000000000000000022 /* D2DKnocker.entitlements */,
 				D2D00F0000000000000FF02 /* ReachabilityMonitor.swift */,
+				D2D00F0000000000000FF03 /* StorePrune.swift */,
 				D2D00F0000000000000FF01 /* SaleWonView.swift */,
 				D2D00F00000000000000020 /* Sale.swift */,
 				D2D00F00000000000000021 /* ServiceCatalog.swift */,
@@ -490,6 +493,7 @@
 				D2D00300000000000000001E /* ProfileView.swift in Sources */,
 				D2D00300000000000000001F /* ProfileViewModel.swift in Sources */,
 				D2D00E0000000000000FF02 /* ReachabilityMonitor.swift in Sources */,
+				D2D00E0000000000000FF03 /* StorePrune.swift in Sources */,
 				D2D00E0000000000000FF01 /* SaleWonView.swift in Sources */,
 				D2D00E00000000000000020 /* Sale.swift in Sources */,
 				D2D00E00000000000000021 /* ServiceCatalog.swift in Sources */,
