@@ -76,6 +76,13 @@ function useCountUp(target: number, durationMs = 700): number {
       if (t < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
+    // Safety belt: rAF only ticks while the page composites frames. A tab that
+    // is backgrounded, throttled, restored-in-background, or (in headless/QA)
+    // never composited will never run a single tick, leaving the KPI stuck at
+    // 0 while the real figure shows everywhere else on the page. A timer fires
+    // regardless of compositing, so snap to the true value once the animation
+    // window has elapsed — a no-op when rAF already finished.
+    const safety = setTimeout(() => setCurrent(target), durationMs + 100);
     // Backgrounded tabs throttle rAF to zero — without this, a KPI mounted in
     // a hidden tab sticks at 0 until remount. Snap to target when hidden.
     const onVisibility = (): void => {
@@ -88,6 +95,7 @@ function useCountUp(target: number, durationMs = 700): number {
     if (document.hidden) onVisibility();
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(safety);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [target, durationMs]);
