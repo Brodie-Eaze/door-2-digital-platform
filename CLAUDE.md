@@ -63,7 +63,7 @@ Operator-first (D2D's own knocker team runs campaigns for client orgs), SaaS-sel
 
 ## Live URLs (current demo — pre-hardening build)
 
-- Public site: https://public-site-production-8e0b.up.railway.app (+ `/platform`)
+- Public site (Door to Digital, one page): https://doortodigital.up.railway.app
 - Operator Command Centre (demo login): https://d2d-production-1fab.up.railway.app
 - These run the OLD build; the PR-stack changes are not deployed.
 
